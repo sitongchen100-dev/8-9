@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDGs 性別平權｜第一關</title>
+  <style>
+    :root{
+      --primary:#6b5cff; /* 標題與按鈕基色 */
+      --accent:#ff6b9a; /* 重點色 */
+      --ink:#202124;
+      --sky:#cce8ff;
+      --ground:#a5d6a7;
+      --hill1:#8ec07c;
+      --hill2:#7fb874;
+      --card:#ffffff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:"Noto Sans TC", system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      color:var(--ink);
+      overflow:hidden; /* 鎖住畫面避免捲動 */
+      background: linear-gradient(to bottom, var(--sky) 0% 65%, var(--ground) 65% 100%);
+    }
+
+    /* ---------- 版頭資訊 ---------- */
+    .hud{
+      position:fixed; inset:16px 16px auto 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+      z-index:30;
+    }
+    .title{
+      background:rgba(255,255,255,.9); padding:10px 14px; border-radius:16px; box-shadow:0 6px 20px rgba(0,0,0,.08);
+      font-weight:800; letter-spacing:.5px; border:2px solid var(--primary);
+    }
+    .score{
+      margin-left:auto; background:rgba(255,255,255,.9); padding:10px 14px; border-radius:16px; box-shadow:0 6px 20px rgba(0,0,0,.08);
+      border:2px solid var(--accent); font-weight:700;
+    }
+
+    /* ---------- 場景容器 ---------- */
+    .scene{
+      position:relative; width:100vw; height:100vh; overflow:hidden;
+    }
+
+    /* 地景：山丘與草地紋理 */
+    .hill{ position:absolute; bottom:20%; left:-10%; right:-10%; height:38%; background:radial-gradient(120% 80% at 10% 100%, var(--hill2), transparent 60%),
+                                      radial-gradient(120% 90% at 60% 100%, var(--hill1), transparent 60%),
+                                      radial-gradient(100% 70% at 90% 100%, #6fbf73, transparent 65%); opacity:.95; }
+    .meadow{ position:absolute; left:0; right:0; bottom:0; height:40%; background:repeating-linear-gradient(170deg, rgba(255,255,255,.07) 0 6px, rgba(255,255,255,0) 6px 14px); }
+
+    /* ---------- CSS 雲朵 (純 CSS + 動畫) ---------- */
+    .cloud{ position:absolute; top:10%; width:160px; height:50px; background:#fff; border-radius:40px; filter:drop-shadow(0 8px 18px rgba(0,0,0,.08)); opacity:.9; }
+    .cloud::before, .cloud::after{ content:""; position:absolute; background:#fff; border-radius:50%; }
+    .cloud::before{ width:70px; height:70px; left:18px; top:-28px; }
+    .cloud::after{ width:90px; height:90px; left:64px; top:-45px; }
+    @keyframes float-left {
+      0% { transform:translateX(110vw); }
+      100% { transform:translateX(-120vw); }
+    }
+    .cloud.m1{ top:12%; animation: float-left 55s linear infinite; }
+    .cloud.m2{ top:22%; animation: float-left 70s linear infinite; transform:scale(1.2); opacity:.85; }
+    .cloud.m3{ top:6%;  animation: float-left 80s linear infinite; transform:scale(.9); }
+
+    /* ---------- 粒子 (泡泡/花瓣) Canvas 層 ---------- */
+    #particles{ position:absolute; inset:0; pointer-events:none; z-index:5; }
+
+    /* ---------- 熱氣球 ---------- */
+    .balloon{ position:absolute; width:90px; cursor:pointer; transform-origin:center bottom; transition: transform .15s ease, opacity .3s ease; z-index:10; }
+    .balloon:hover{ transform:translateY(-4px) scale(var(--scale,1)); }
+    .balloon svg{ display:block; width:100%; height:auto; }
+    .balloon.hidden{ opacity:0; pointer-events:none; }
+
+    /* ---------- 問題彈窗 ---------- */
+    .modal-backdrop{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.45); z-index:50; padding:16px; }
+    .modal{ width:min(680px, 94vw); background:var(--card); border-radius:20px; padding:20px 18px; box-shadow:0 20px 60px rgba(0,0,0,.25); border:3px solid var(--primary); }
+    .modal h2{ margin:0 0 8px; font-size:20px; }
+    .options{ display:grid; gap:10px; margin:12px 0; }
+    .option{ background:#f6f7ff; border:2px solid #e0e3ff; padding:12px 14px; border-radius:14px; cursor:pointer; transition:transform .06s ease, border-color .2s ease, background .2s ease; }
+    .option:hover{ transform:translateY(-2px); }
+    .option.correct{ border-color:#22c55e; background:#e8f8ee; }
+    .option.wrong{ border-color:#ef4444; background:#fde8e8; }
+    .modal .actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:8px; }
+
+    .btn{ appearance:none; border:0; padding:10px 16px; border-radius:14px; font-weight:700; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.12); }
+    .btn-primary{ background:var(--primary); color:#fff; }
+    .btn-ghost{ background:#fff; border:2px solid #ddd; }
+    .btn-accent{ background:var(--accent); color:#fff; }
+
+    /* ---------- 起始說明遮罩 ---------- */
+    .intro{ position:fixed; inset:0; display:grid; place-items:center; background:linear-gradient(to bottom right, rgba(255,255,255,.9), rgba(255,255,255,.8)); z-index:60; }
+    .intro-card{ width:min(860px, 92vw); background:#fff; border-radius:24px; padding:26px; border:3px solid var(--primary); box-shadow:0 24px 80px rgba(0,0,0,.2); }
+    .intro h1{ margin:.2rem 0 .6rem; font-size:28px; }
+    .intro ul{ margin:8px 0 0 1.1rem; }
+    .intro li{ margin:.3rem 0; }
+    .intro .start-wrap{ display:flex; justify-content:center; margin-top:16px; }
+
+    /* ---------- 結果面板 ---------- */
+    .result{ position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.5); z-index:70; }
+    .result-card{ width:min(720px, 94vw); background:#fff; border:4px solid var(--primary); border-radius:24px; padding:22px; text-align:center; box-shadow:0 28px 90px rgba(0,0,0,.28); }
+    .result h2{ margin:.2rem 0 .4rem; font-size:26px; }
+    .result .buttons{ display:flex; justify-content:center; gap:12px; margin-top:10px; flex-wrap:wrap; }
+
+    /* ---------- 無障礙 + RWD ---------- */
+    .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    @media (max-width:720px){ .balloon{ width:76px; } }
+  </style>
+</head>
+<body>
+  <!-- 版頭 HUD -->
+  <div class="hud" aria-live="polite">
+    <div class="title">SDGs 性別平權</div>
+    <div class="score" id="score">答對：0 / 10</div>
+  </div>
+
+  <!-- 場景 -->
+  <div class="scene" id="scene" aria-label="遊戲場景：請點選熱氣球答題">
+    <!-- 粒子與雲層 -->
+    <canvas id="particles" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="cloud m1" style="left:-30%"></div>
+    <div class="cloud m2" style="left:-50%"></div>
+    <div class="cloud m3" style="left:-60%"></div>
+
+    <!-- 山丘與草地紋理 -->
+    <div class="hill" aria-hidden="true"></div>
+    <div class="meadow" aria-hidden="true"></div>
+
+    <!-- 熱氣球們 容器 -->
+    <div id="balloonLayer" aria-hidden="false"></div>
+  </div>
+
+  <!-- 問題彈窗 -->
+  <div class="modal-backdrop" id="qModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qTitle">
+      <h2 id="qTitle">題目</h2>
+      <div id="qText"></div>
+      <div class="options" id="qOptions"></div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="qClose">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 起始說明 -->
+  <div class="intro" id="intro">
+    <div class="intro-card">
+      <h1>第一關說明</h1>
+      <ul>
+        <li>☆請點選畫面中的<strong>熱汽球</strong>，每個熱汽球搭配 1 題單選題。</li>
+        <li>☆<strong>答題後</strong>，不論對、錯，該熱汽球都會<strong>消失</strong>。</li>
+        <li>☆<strong>答對 8 題(含)以上</strong>即可過關，不用 10 題全部做完。</li>
+        <li>☆若答對題數小於 8 題，會出現<strong>重新挑戰</strong>按鈕，請重新挑戰。</li>
+        <li>☆右上角顯示目前累計答對題數。</li>
+      </ul>
+      <div class="start-wrap">
+        <button id="startBtn" class="btn btn-primary" style="min-width:200px; font-size:18px;">開始遊戲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結果面板 -->
+  <div class="result" id="result">
+    <div class="result-card">
+      <h2 id="resultTitle">挑戰結果</h2>
+      <p id="resultMsg"></p>
+      <div class="buttons">
+        <button class="btn btn-accent" id="retryBtn">重新挑戰</button>
+        <a class="btn btn-primary" id="nextBtn" href="level2.html" style="display:none">前往下一關 ▶</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 背景音樂（互動後播放） -->
+  <audio id="bgm" loop preload="auto">
+    <source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAA... (placeholder small silent mp3)" type="audio/mpeg">
+  </audio>
+
+  <script>
+  // --- 題庫（性別平權單選題，正確答案以 correct 索引） ---
+  const QUESTIONS = [
+    { q: "哪一項做法最能促進性別平等？", options:["依性別分配科系","提供同工同酬機制","女生不需要學程式"], correct:1 },
+    { q: "以下何者屬於性別刻板印象？", options:["男生應該數理比較好","每個人都有不同興趣","尊重多元性別"], correct:0 },
+    { q: "在校園遭遇性別霸凌最好的作法？", options:["沉默以免惹事","向師長或管道求助","反過來霸凌回去"], correct:1 },
+    { q: "關於育嬰與照顧責任，下列何者正確？", options:["主要是女性的責任","可由家人共同分擔","與職場無關"], correct:1 },
+    { q: "面試被問『未來是否結婚生子？』應如何看待？", options:["屬合理問題","可能涉及性別歧視","一定要回答"], correct:1 },
+    { q: "推動性別友善環境，下列何者較適切？", options:["只設男廁與女廁","提供無性別友善廁所","禁止穿著不同於出生性別的服裝"], correct:1 },
+    { q: "看到職缺同工不同酬的現象，何者是正確態度？", options:["覺得正常","主動反映並了解勞動法規","只要自己能接受就好"], correct:1 },
+    { q: "下列哪個說法較為尊重？", options:["用外表猜測他人性別","以對方自我認同稱呼","堅持以身分證性別稱呼"], correct:1 },
+    { q: "家庭分工應該如何進行？", options:["按性別分配","依照能力與共識分配","全部交給一方"], correct:1 },
+    { q: "看見網路散佈性別歧視言論時，較好的做法？", options:["轉發增加曝光","檢舉或提供正確資訊","跟著取笑"], correct:1 },
+  ];
+
+  const TOTAL = QUESTIONS.length;
+  const PASS_SCORE = 8;
+
+  // --- 狀態 ---
+  let correctCount = 0;
+  let answeredCount = 0;
+  let remainingIds = new Set();
+  let currentId = null;
+
+  const scoreEl = document.getElementById('score');
+  const scene = document.getElementById('scene');
+  const balloonLayer = document.getElementById('balloonLayer');
+
+  // 啟動 BGM（多數瀏覽器需使用者互動才能播放）
+  function playBGM(){
+    const bgm = document.getElementById('bgm');
+    if(bgm){ bgm.volume = 0.3; bgm.play().catch(()=>{}); }
+  }
+
+  // --- 產生熱氣球（SVG，免外部圖片） ---
+  function createBalloonSVG(){
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 120 180');
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#ff8da1"/>
+          <stop offset="100%" stop-color="#ff6bd6"/>
+        </linearGradient>
+        <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6b5cff"/>
+          <stop offset="100%" stop-color="#8aa0ff"/>
+        </linearGradient>
+      </defs>
+      <!-- 氣球 -->
+      <ellipse cx="60" cy="60" rx="48" ry="56" fill="url(#g1)"/>
+      <path d="M20,66 C20,96 100,96 100,66" fill="url(#g2)" opacity=".6"/>
+      <!-- 吊繩 -->
+      <line x1="44" y1="112" x2="44" y2="136" stroke="#8b5a2b" stroke-width="4"/>
+      <line x1="76" y1="112" x2="76" y2="136" stroke="#8b5a2b" stroke-width="4"/>
+      <!-- 吊籃 -->
+      <rect x="40" y="136" width="40" height="24" rx="6" fill="#b07b3b" stroke="#8b5a2b" stroke-width="4"/>
+    `;
+    return svg;
+  }
+
+  // --- 隨機位置（上半部），並嘗試避免過度重疊 ---
+  function placeBalloons(){
+    const {width, height} = scene.getBoundingClientRect();
+    const topMax = height * 0.48; // 上半部
+    const minGap = 90; // 最小間距
+
+    const positions = [];
+    for(let i=0;i<TOTAL;i++){
+      let tries = 0, x=0,y=0;
+      const scaleChoices = [1,1.2,1.5];
+      const scale = scaleChoices[Math.floor(Math.random()*scaleChoices.length)];
+      do{
+        x = Math.random()*(width-120) + 20;
+        y = Math.random()*topMax + 20;
+        tries++;
+      }while(positions.some(p=>Math.hypot(p.x-x,p.y-y) < minGap) && tries<50);
+      positions.push({x,y,scale});
+    }
+    return positions;
+  }
+
+  function spawnBalloons(){
+    balloonLayer.innerHTML = '';
+    remainingIds = new Set();
+    const pos = placeBalloons();
+    pos.forEach((p,idx)=>{
+      const b = document.createElement('div');
+      b.className = 'balloon';
+      b.style.left = `${p.x}px`;
+      b.style.top = `${p.y}px`;
+      b.style.setProperty('--scale', p.scale);
+      b.style.transform = `scale(${p.scale})`;
+      b.setAttribute('role','button');
+      b.setAttribute('aria-label', `第 ${idx+1} 題`);
+      b.dataset.id = idx;
+      b.appendChild(createBalloonSVG());
+      b.addEventListener('click', ()=> openQuestion(idx, b));
+      balloonLayer.appendChild(b);
+      remainingIds.add(idx);
+    });
+  }
+
+  // --- 問題彈窗邏輯 ---
+  const qModal = document.getElementById('qModal');
+  const qTitle = document.getElementById('qTitle');
+  const qText = document.getElementById('qText');
+  const qOptions = document.getElementById('qOptions');
+  const qClose = document.getElementById('qClose');
+
+  function openQuestion(id, el){
+    currentId = id;
+    const item = QUESTIONS[id];
+    qTitle.textContent = `第 ${id+1} 題`;
+    qText.textContent = item.q;
+    qOptions.innerHTML = '';
+
+    item.options.forEach((opt,idx)=>{
+      const btn = document.createElement('button');
+      btn.className = 'option';
+      btn.textContent = opt;
+      btn.addEventListener('click', ()=>{
+        // 判斷正誤
+        const isCorrect = (idx === item.correct);
+        btn.classList.add(isCorrect ? 'correct' : 'wrong');
+        if(isCorrect) correctCount++;
+        answeredCount++;
+        updateScore();
+        // 隱藏該熱氣球
+        if(el){ el.classList.add('hidden'); setTimeout(()=> el.remove(), 280); }
+        remainingIds.delete(id);
+        // 一小段延遲後關閉並評估是否結束
+        setTimeout(()=>{
+          closeModal();
+          evaluateEnd();
+        }, 450);
+      });
+      qOptions.appendChild(btn);
+    });
+
+    showModal();
+  }
+
+  function updateScore(){
+    scoreEl.textContent = `答對：${correctCount} / ${TOTAL}`;
+  }
+
+  function showModal(){ qModal.style.display = 'flex'; }
+  function closeModal(){ qModal.style.display = 'none'; }
+  qClose.addEventListener('click', closeModal);
+
+  // --- 結束條件：
+  // 1) 答對 >= PASS_SCORE 立即過關
+  // 2) 已無法達到 PASS_SCORE（剩餘題目數 + 已答對 < PASS_SCORE）則立即失敗
+  // 3) 或 10 題皆答畢，依分數判定
+  function evaluateEnd(){
+    const remaining = remainingIds.size;
+    if(correctCount >= PASS_SCORE){
+      showResult(true);
+      return;
+    }
+    if(correctCount + remaining < PASS_SCORE){
+      showResult(false);
+      return;
+    }
+    if(answeredCount >= TOTAL){
+      showResult(correctCount >= PASS_SCORE);
+    }
+  }
+
+  const resultLayer = document.getElementById('result');
+  const resultTitle = document.getElementById('resultTitle');
+  const resultMsg = document.getElementById('resultMsg');
+  const retryBtn = document.getElementById('retryBtn');
+  const nextBtn = document.getElementById('nextBtn');
+
+  function showResult(passed){
+    resultLayer.style.display = 'grid';
+    if(passed){
+      resultTitle.textContent = '恭喜過關！';
+      resultMsg.textContent = `你共答對 ${correctCount} 題（達成 ${PASS_SCORE} 題門檻）。可前往下一關！`;
+      nextBtn.style.display = 'inline-block';
+      retryBtn.style.display = 'inline-block';
+    }else{
+      resultTitle.textContent = '再挑戰一次吧！';
+      resultMsg.textContent = `你目前答對 ${correctCount} 題，未達 ${PASS_SCORE} 題門檻，歡迎重新挑戰。`;
+      nextBtn.style.display = 'none';
+      retryBtn.style.display = 'inline-block';
+    }
+  }
+  retryBtn.addEventListener('click', ()=> location.reload());
+
+  // --- 起始說明與開始按鈕 ---
+  const intro = document.getElementById('intro');
+  const startBtn = document.getElementById('startBtn');
+  startBtn.addEventListener('click', ()=>{
+    intro.style.display = 'none';
+    playBGM();
+    spawnBalloons();
+  });
+
+  // --- 視窗大小變化時，重新佈局尚未作答的熱氣球（避免跑版） ---
+  let resizeTimer;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(()=>{
+      // 只重新定位還存在的球
+      const alive = Array.from(balloonLayer.children);
+      if(alive.length===0) return;
+      const {width, height} = scene.getBoundingClientRect();
+      const topMax = height * 0.48;
+      alive.forEach(el=>{
+        const scale = parseFloat(getComputedStyle(el).getPropertyValue('--scale')) || 1;
+        el.style.left = `${Math.random()*(width-120) + 20}px`;
+        el.style.top = `${Math.random()*topMax + 20}px`;
+        el.style.transform = `scale(${scale})`;
+      });
+    }, 150);
+  });
+
+  // --- 粒子系統（緩慢上升的泡泡，增添活潑感） ---
+  (function particles(){
+    const c = document.getElementById('particles');
+    const ctx = c.getContext('2d');
+    function fit(){ c.width = window.innerWidth; c.height = window.innerHeight; }
+    fit();
+    window.addEventListener('resize', fit);
+
+    const BUBBLE_N = 40;
+    const bubbles = Array.from({length:BUBBLE_N}, () => spawn());
+
+    function spawn(){
+      return {
+        x: Math.random()*c.width,
+        y: c.height + Math.random()*c.height*0.4,
+        r: 2 + Math.random()*4,
+        v: 0.2 + Math.random()*0.6,
+        wobble: Math.random()*Math.PI*2,
+        wobbleSpeed: 0.01 + Math.random()*0.02
+      };
+    }
+
+    function step(){
+      ctx.clearRect(0,0,c.width,c.height);
+      ctx.globalAlpha = 0.4;
+      bubbles.forEach(b=>{
+        b.y -= b.v;
+        b.x += Math.sin(b.wobble)*0.3;
+        b.wobble += b.wobbleSpeed;
+        if(b.y < -10) Object.assign(b, spawn(), {y: c.height+10});
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+      });
+      requestAnimationFrame(step);
+    }
+    step();
+  })();
+  </script>
+</body>
+</html>
